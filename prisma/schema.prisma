@@ -1,0 +1,71 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client { //Prismaクライアントの生成設定
+  provider = "prisma-client-js"//JavaScript / TypeScript 向けの Prisma Client
+}
+
+datasource db { //DB接続情報
+  provider  = "postgresql"
+}
+
+model Task { //Taskテーブルの設定
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title       String
+  description String?
+  dueDate     DateTime? @map("due_date")
+  priority    String    @default("medium")
+  completed   Boolean   @default(false)
+  important   Boolean   @default(false)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  userId      String?   @map("user_id") @db.Uuid
+
+  // 他モデルとのリレーション（TaskTag を介して Tag と多対多関係）。
+  taskTags TaskTag[]
+	// 各フィールドにインデックスを貼って検索高速化
+  @@index([userId])
+  @@index([completed])
+  @@index([important])
+  @@index([dueDate])
+  // モデル全体をDBの "tasks" テーブルにマッピング
+  @@map("tasks")
+}
+
+model Tag { //Tagテーブルの設定
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name      String
+  color     String
+  textColor String   @map("text_color")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  userId    String?  @map("user_id") @db.Uuid
+
+  // リレーション、TaskTag を介して Task とリレーション
+  taskTags TaskTag[]
+	//インデックスを貼って検索高速化
+  @@index([userId])
+  //モデル全体をDBの "tags" テーブルにマッピング
+  @@map("tags")
+}
+
+model TaskTag { //TaskTagテーブルの設定
+  taskId String @map("task_id") @db.Uuid
+  tagId  String @map("tag_id") @db.Uuid
+
+	// task / tag：外部キーによるリレーション。
+	// onDelete: Cascade により、親が削除されたらこのレコードも削除される。
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  tag  Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+	// 複合主キー（1タスクに同じタグを2回つけられない）
+  @@id([taskId, tagId])
+  // 各フィールドにインデックスを貼って検索高速化
+  @@index([taskId])
+  @@index([tagId])
+  // モデル全体をDBの "task_tags" テーブルにマッピング
+  @@map("task_tags")
+}
